@@ -44,11 +44,9 @@ jobs:
             TYPE=--latest
           fi
 
-          # Ends in the version, so the sources and javadoc jars are left out
+          # Only the universal jar: the name ends in the version, so sources and javadoc are left out
           gh release create "$TAG" \
             universal/build/libs/*-"$VERSION".jar \
-            fabric/build/libs/*-"$VERSION".jar \
-            neoforge/build/libs/*-"$VERSION".jar \
             --target "$GITHUB_SHA" \
             --title "$TAG" \
             --generate-notes \
