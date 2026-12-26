@@ -9,7 +9,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -23,29 +22,16 @@ abstract class ServerGamePacketListenerImplMixin {
     @Shadow
     public ServerPlayer player;
 
-    @Shadow
-    private void forceSendPlayerSupportBlocks() {
-        throw new AssertionError();
-    }
-
     @Unique
-    private boolean sao$pendingSupportBlockCheck = false;
-
-    @Unique
-    private boolean sao$moveApplied = false;
+    private Operation<Void> sao$pendingSend;
 
     @Inject(method = "handlePlayerPositionChange", at = @At("HEAD"))
-    private void sao$resetCheckFlagOnHead(CallbackInfo ci) {
-        this.sao$pendingSupportBlockCheck = false;
-        this.sao$moveApplied = false;
+    private void sao$clearPendingSend(CallbackInfo ci) {
+        this.sao$pendingSend = null;
     }
 
-    @Inject(method = "handlePlayerPositionChange", at = @At("RETURN"))
-    private void sao$resetCheckFlagOnReturn(CallbackInfo ci) {
-        this.sao$pendingSupportBlockCheck = false;
-        this.sao$moveApplied = false;
-    }
-
+    // Vanilla decides using verticalCollisionBelow, but that stays false after a normal landing: the client already
+    // stopped at the surface, so the server's copy of the move never collides. Hold the call and check for ourselves.
     @WrapOperation(
         method = "handlePlayerPositionChange",
         at = @At(
@@ -53,48 +39,25 @@ abstract class ServerGamePacketListenerImplMixin {
             target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;forceSendPlayerSupportBlocks()V"
         )
     )
-    private void sao$deferSupportBlockCheck(ServerGamePacketListenerImpl instance, Operation<Void> original) {
-        if (!this.sao$moveApplied) {
-            // 26.3 calls this before move(), so wait until the movement is applied.
-            this.sao$pendingSupportBlockCheck = true;
-        } else if (this.sao$isTrulyStandingOnAir()) {
-            // 26.4 calls this after move(), but still decides using the collision state from before it.
-            original.call(instance);
-        }
+    private void sao$holdSupportBlockSend(ServerGamePacketListenerImpl instance, Operation<Void> original) {
+        this.sao$pendingSend = original;
     }
 
+    // Runs once the server has accepted the client's position. If the move is rejected, the held call is dropped.
     @Inject(
         method = "handlePlayerPositionChange",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/server/level/ServerPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
+            target = "Lnet/minecraft/server/level/ServerPlayer;absSnapTo(DDDFF)V",
             shift = At.Shift.AFTER
         )
     )
-    private void sao$runAfterPlayerMove(CallbackInfo ci) {
-        this.sao$moveApplied = true;
+    private void sao$checkAtAcceptedPosition(CallbackInfo ci) {
+        Operation<Void> send = this.sao$pendingSend;
+        this.sao$pendingSend = null;
 
-        if (this.sao$pendingSupportBlockCheck) {
-            this.sao$pendingSupportBlockCheck = false;
-
-            if (this.sao$isTrulyStandingOnAir()) {
-                this.forceSendPlayerSupportBlocks();
-            }
-        }
-    }
-
-    @WrapOperation(
-        method = "forceSendPlayerSupportBlocks",
-        at = @At(
-            value = "INVOKE",
-            target = "Lorg/slf4j/Logger;info(Ljava/lang/String;Ljava/lang/Object;)V"
-        )
-    )
-    private void sao$wrapLogMessage(Logger logger, String message, Object arg, Operation<Void> original) {
-        if (message != null && message.contains("standing on air")) {
-            logger.debug(message, arg);
-        } else {
-            original.call(logger, message, arg);
+        if (send != null && this.sao$isTrulyStandingOnAir()) {
+            send.call((ServerGamePacketListenerImpl) (Object) this);
         }
     }
 
@@ -108,25 +71,26 @@ abstract class ServerGamePacketListenerImplMixin {
                 || this.player.isInWater()
                 || this.player.isInLava()) return false;
 
-        // Don't check onGround() here: without vertical movement it still holds the client's last claim.
-        if (this.player.verticalCollisionBelow) return false;
-
         AABB box = this.player.getBoundingBox();
         double insetX = Math.min(1.0E-4, (box.maxX - box.minX) * 0.25);
         double insetZ = Math.min(1.0E-4, (box.maxZ - box.minZ) * 0.25);
 
-        AABB checkArea = new AABB(
-            box.minX + insetX, box.minY - 0.1, box.minZ + insetZ,
+        // Keep this thin, so real ground just below a ghost carpet doesn't count as support.
+        AABB blockArea = new AABB(
+            box.minX + insetX, box.minY - 0.001, box.minZ + insetZ,
             box.maxX - insetX, box.minY + 1.0E-4, box.maxZ - insetZ
         );
+        if (!this.player.level().noBlockCollision(this.player, blockArea)) return false;
 
-        if (!this.player.level().noCollision(this.player, checkArea)) return false;
+        // Entities and pistons move, so the client may see them at a slightly different height.
+        AABB movingArea = blockArea.setMinY(box.minY - 0.1);
+        if (!this.player.level().noEntityCollision(this.player, movingArea)) return false;
 
-        int minX = Mth.floor(checkArea.minX);
-        int maxX = Mth.floor(checkArea.maxX);
-        int minZ = Mth.floor(checkArea.minZ);
-        int maxZ = Mth.floor(checkArea.maxZ);
-        int minY = Mth.floor(checkArea.minY);
+        int minX = Mth.floor(movingArea.minX);
+        int maxX = Mth.floor(movingArea.maxX);
+        int minZ = Mth.floor(movingArea.minZ);
+        int maxZ = Mth.floor(movingArea.maxZ);
+        int minY = Mth.floor(movingArea.minY);
         int maxY = Mth.floor(box.minY + 0.05);
 
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();

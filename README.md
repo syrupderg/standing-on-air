@@ -2,7 +2,7 @@
 
 Fixes 'Player standing on air - force-sending blocks below' message or MC-311727, checks support blocks after applying player movement.
 
-This bug affects 26.3, 26.4 and 26.4.1, and the same mod file works on all of them (and on 26.3 Pre-Release 2 on Fabric/Quilt).
+This bug affects 26.3, 26.4 and 26.4.1, and the same mod file works on all of them (and on 26.3 Pre-Release 2 up to the release candidates on Fabric/Quilt).
 
 Server side only, client side is only required for singleplayer, not required for multiplayer.
 Players do NOT need to install this mod in order to join servers that have this mod installed.
