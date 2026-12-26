@@ -23,6 +23,6 @@ side = "BOTH"
 [[dependencies.standing_on_air]]
 modId = "minecraft"
 type = "required"
-versionRange = "[26.3-alpha, 26.4)"
+versionRange = "[26.3, 26.5-alpha)"
 ordering = "NONE"
 side = "BOTH"

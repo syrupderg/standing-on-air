@@ -31,14 +31,19 @@ abstract class ServerGamePacketListenerImplMixin {
     @Unique
     private boolean sao$pendingSupportBlockCheck = false;
 
+    @Unique
+    private boolean sao$moveApplied = false;
+
     @Inject(method = "handlePlayerPositionChange", at = @At("HEAD"))
     private void sao$resetCheckFlagOnHead(CallbackInfo ci) {
         this.sao$pendingSupportBlockCheck = false;
+        this.sao$moveApplied = false;
     }
 
     @Inject(method = "handlePlayerPositionChange", at = @At("RETURN"))
     private void sao$resetCheckFlagOnReturn(CallbackInfo ci) {
         this.sao$pendingSupportBlockCheck = false;
+        this.sao$moveApplied = false;
     }
 
     @WrapOperation(
@@ -49,7 +54,13 @@ abstract class ServerGamePacketListenerImplMixin {
         )
     )
     private void sao$deferSupportBlockCheck(ServerGamePacketListenerImpl instance, Operation<Void> original) {
-        this.sao$pendingSupportBlockCheck = true;
+        if (!this.sao$moveApplied) {
+            // 26.3 calls this before move(), so wait until the movement is applied.
+            this.sao$pendingSupportBlockCheck = true;
+        } else if (this.sao$isTrulyStandingOnAir()) {
+            // 26.4 calls this after move(), but still decides using the collision state from before it.
+            original.call(instance);
+        }
     }
 
     @Inject(
@@ -61,6 +72,8 @@ abstract class ServerGamePacketListenerImplMixin {
         )
     )
     private void sao$runAfterPlayerMove(CallbackInfo ci) {
+        this.sao$moveApplied = true;
+
         if (this.sao$pendingSupportBlockCheck) {
             this.sao$pendingSupportBlockCheck = false;
 
@@ -95,7 +108,8 @@ abstract class ServerGamePacketListenerImplMixin {
                 || this.player.isInWater()
                 || this.player.isInLava()) return false;
 
-        if (this.player.verticalCollisionBelow || this.player.onGround()) return false;
+        // Don't check onGround() here: without vertical movement it still holds the client's last claim.
+        if (this.player.verticalCollisionBelow) return false;
 
         AABB box = this.player.getBoundingBox();
         double insetX = Math.min(1.0E-4, (box.maxX - box.minX) * 0.25);
