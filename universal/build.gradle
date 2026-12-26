@@ -1,0 +1,43 @@
+import java.util.jar.JarFile
+
+// Builds one jar that works on Fabric, Quilt, NeoForge and Forge.
+// The code is the same everywhere, so this only combines the metadata of each loader.
+plugins {
+    id 'multiloader-common'
+}
+
+evaluationDependsOn(':common')
+evaluationDependsOn(':fabric')
+evaluationDependsOn(':neoforge')
+
+def commonMain = project(':common').sourceSets.main
+def fabricJar = project(':fabric').tasks.named('jar', Jar)
+
+jar {
+    from(commonMain.output)
+    from(project(':fabric').tasks.named('processResources')) {
+        include 'fabric.mod.json'
+    }
+    from(project(':neoforge').tasks.named('processResources')) {
+        include 'META-INF/neoforge.mods.toml'
+    }
+
+    // Forge reads the mixin config from the manifest
+    manifest.attributes('MixinConfigs': 'standing-on-air.mixins.json')
+
+    // Fabric Loader reads the attributes that Loom adds to the Fabric jar
+    inputs.files(fabricJar)
+    doFirst {
+        new JarFile(fabricJar.get().archiveFile.get().asFile).withCloseable { source ->
+            source.manifest.mainAttributes.each { key, value ->
+                if (key.toString().startsWith('Fabric-')) {
+                    manifest.attributes((key.toString()): value)
+                }
+            }
+        }
+    }
+}
+
+sourcesJar {
+    from(commonMain.allSource)
+}

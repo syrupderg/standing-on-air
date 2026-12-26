@@ -82,15 +82,16 @@ abstract class ServerGamePacketListenerImplMixin {
         );
         if (!this.player.level().noBlockCollision(this.player, blockArea)) return false;
 
-        // Entities and pistons move, so the client may see them at a slightly different height.
-        AABB movingArea = blockArea.setMinY(box.minY - 0.1);
-        if (!this.player.level().noEntityCollision(this.player, movingArea)) return false;
+        // Entities move, so the client may see them at a different height than the server does.
+        AABB entityArea = blockArea.setMinY(box.minY - 0.5);
+        if (!this.player.level().noEntityCollision(this.player, entityArea)) return false;
 
-        int minX = Mth.floor(movingArea.minX);
-        int maxX = Mth.floor(movingArea.maxX);
-        int minZ = Mth.floor(movingArea.minZ);
-        int maxZ = Mth.floor(movingArea.maxZ);
-        int minY = Mth.floor(movingArea.minY);
+        // Pistons move too, and scaffolding only collides from above.
+        int minX = Mth.floor(blockArea.minX);
+        int maxX = Mth.floor(blockArea.maxX);
+        int minZ = Mth.floor(blockArea.minZ);
+        int maxZ = Mth.floor(blockArea.maxZ);
+        int minY = Mth.floor(box.minY - 0.1);
         int maxY = Mth.floor(box.minY + 0.05);
 
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();

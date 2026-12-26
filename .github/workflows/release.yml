@@ -1,0 +1,55 @@
+# Builds the mod and publishes a GitHub release for every push to main.
+#
+# The first push with a new version in gradle.properties creates a normal release, such as 1.2.0.
+# Later pushes with the same version create pre-releases, such as 1.2.0-build.15.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v7
+
+      - name: setup jdk
+        uses: actions/setup-java@v6
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+
+      - name: setup gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: build
+        run: ./gradlew build
+
+      - name: create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep '^version=' gradle.properties | cut -d= -f2 | tr -d '\r')
+
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            TAG="$VERSION-build.$GITHUB_RUN_NUMBER"
+            TYPE=--prerelease
+          else
+            TAG="$VERSION"
+            TYPE=--latest
+          fi
+
+          # Ends in the version, so the sources and javadoc jars are left out
+          gh release create "$TAG" \
+            universal/build/libs/*-"$VERSION".jar \
+            fabric/build/libs/*-"$VERSION".jar \
+            neoforge/build/libs/*-"$VERSION".jar \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --generate-notes \
+            "$TYPE"

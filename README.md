@@ -7,7 +7,13 @@ This bug affects 26.3, 26.4 and 26.4.1, and the same mod file works on all of th
 Server side only, client side is only required for singleplayer, not required for multiplayer.
 Players do NOT need to install this mod in order to join servers that have this mod installed.
 
-This mod only works on Fabric/Quilt and NeoForge mod loader.
+This mod works on Fabric, Quilt, NeoForge and Forge. The "universal" jar file works on all of them.
+
+# Plugin and data pack support
+
+**Plugin (Paper, Spigot):** There is no plugin version, and this mod does not work as a plugin. A plugin would be possible, but Paper 26.3 and 26.4.1 already removed this log message, so it is not needed there.
+
+**Data pack:** Not possible. The bug is in the server's movement code, and data packs cannot change that code or the server log.
 
 # Installing
 

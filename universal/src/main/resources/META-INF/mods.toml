@@ -1,0 +1,26 @@
+modLoader = "lowcodefml"
+loaderVersion = "[66,)"
+license = "GPL-3.0"
+
+[[mods]]
+modId = "standing_on_air"
+version = "${version}"
+displayName = "Standing On Air"
+description = "Fixes 'Player standing on air - force-sending blocks below' message or MC-311727, checks support blocks after applying player movement."
+authors = "syrupderg"
+logoFile = "assets/standing_on_air/icon.png"
+displayTest = "IGNORE_ALL_VERSION"
+
+[[dependencies.standing_on_air]]
+modId = "forge"
+mandatory = true
+versionRange = "[66,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.standing_on_air]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[26.3, 26.5-alpha)"
+ordering = "NONE"
+side = "BOTH"

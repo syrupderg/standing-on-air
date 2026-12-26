@@ -11,6 +11,14 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(java_version)
     withSourcesJar()
     withJavadocJar()
+    // Lets us compile for an older Java version than our dependencies need
+    disableAutoTargetJvm()
+}
+
+// Forge's Mixin only supports compatibility levels up to Java 21, so compile the mixins for that.
+// This must match compatibilityLevel in standing-on-air.mixins.json.
+tasks.withType(JavaCompile).configureEach {
+    options.release = mixin_java_version as int
 }
 
 tasks.withType(Jar).configureEach {
@@ -39,7 +47,6 @@ processResources {
             'version'                      : version,
             'group'                        : project.group, //Else we target the task's group.
             'minecraft_version'            : minecraft_version,
-            'fabric_version'               : fabric_version,
             'fabric_loader_version'        : fabric_loader_version,
             'mod_name'                     : mod_name,
             'mod_author'                   : mod_author,
@@ -47,7 +54,6 @@ processResources {
             'license'                      : license,
             'description'                  : project.description,
             'neoforge_version'             : neoforge_version,
-            'neoforge_loader_version_range': neoforge_loader_version_range,
             'credits'                      : credits,
             'java_version'                 : java_version
     ]
