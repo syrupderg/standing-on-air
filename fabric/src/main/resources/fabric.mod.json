@@ -11,10 +11,7 @@
   "mixins": ["standing-on-air.mixins.json"],
   "depends": {
     "fabricloader": ">=0.19.5",
-    "minecraft": [
-      ">=26.3-pre.2 <26.4-",
-      "~26.4"
-    ],
+    "minecraft": ">=26.3-alpha.10 <26.5-",
     "java": ">=25"
   }
 }
